@@ -120,8 +120,12 @@ and it no longer matches. `docs/handoff.md` records the values and how to re-der
 | Prover | Proof | Proof generation | Proof size | On-chain bundle size | Verification gas |
 |---|---|---:|---:|---:|---:|
 | CPU | SP1 Groth16 | 32 h 0 min 6 s | 356 B | 7,232 B | 486,216 gas |
+| GPU | SP1 Groth16 | 1 h 6 min 9 s | 356 B | 640 B | 312,803 gas |
 
-Run on: Intel Xeon 6982P-C, 64 vCPUs, 512 GiB RAM · Peak memory: 226.97 GiB (whole machine, sampled).
+CPU run on: Intel Xeon 6982P-C, 64 vCPUs, 512 GiB RAM · Peak memory: 226.97 GiB (whole machine, sampled).
+GPU run on: 1× NVIDIA A100-SXM4-80GB, 32 cores · Peak host memory: 11.7 GiB. It proves the 128-byte
+public values guest from #8, which is where the smaller bundle and the 35.7% lower gas come from
+([GPU report](docs/end-to-end-gpu-groth16.md)).
 
 Verified through the [ERC-8274 verifier](contracts/src/zk/FlashProveZKVerifier.sol) on a local Anvil chain; gas is for the complete
 verification transaction. [Proof path and artifacts](docs/flashprove-to-onchain.md).
