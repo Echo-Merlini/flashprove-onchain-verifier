@@ -145,13 +145,17 @@ fi
 
 TOPIC0=$(cast keccak 'VerificationCompleted(bytes32,bytes32,bytes32,bool,bytes32,bytes32,bytes32,uint256,bytes,bytes)')
 
+# The verify call uses a fixed gas limit. ExampleAgentVerifier catches a failing inner verify and returns
+# valid=false, so eth_estimateGas returns the LOWEST gas at which the transaction does not revert: an
+# amount at which the pairing check runs out of gas and the proof reads as invalid. A consumer must not
+# rely on gas estimation for the same reason.
 run_case() { # label task bundle expect_valid expect_used
   local label=$1 task=$2 bundle=$3 expect_valid=$4 expect_used=$5
   local bhex send txhash txjson rec log data valid digest topic_digest used ts profile instance chain pre
   bhex="0x$(xxd -p -c 999999 "$bundle")"
   send=$(cast send "$AGENT" 'verify(bytes32,bytes32,bytes32,bytes32,bytes)' \
     "$task" "$AGENT_ID" "$INPUT_HASH" "$OUTPUT_HASH" "$bhex" \
-    --rpc-url "$RPC" --private-key "$DEPLOYER_PRIVATE_KEY" --json)
+    --rpc-url "$RPC" --private-key "$DEPLOYER_PRIVATE_KEY" --gas-limit "${VERIFY_GAS_LIMIT:-3000000}" --json)
   printf '%s\n' "$send" >"$OUTDIR/$label.send.json"
   txhash=$(jq -r '.transactionHash' <<<"$send")
   txjson=$(cast tx "$txhash" --rpc-url "$RPC" --json)

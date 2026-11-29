@@ -78,14 +78,14 @@ def explain(bundle):
 def cmd_tamper(src, dst, field, out):
     data = open(src, "rb").read()
     pv, proof = decode_bundle(data)
-    if len(data) != 7232 or len(pv) != 6711 or len(proof) != 356:
+    if len(proof) != 356 or len(pv) < 128:
         raise SystemExit("unexpected bundle/field size; refusing fixed-offset tamper")
     if encode_bundle(pv, proof) != data:
         raise SystemExit("original bundle does not round-trip through the ABI codec")
     if field == "proof":
-        target, other, offset = proof, pv, 355
+        target, other, offset = proof, pv, len(proof) - 1
     elif field == "pv":
-        target, other, offset = pv, proof, 6710
+        target, other, offset = pv, proof, len(pv) - 1
     else:
         raise SystemExit("field must be proof or pv")
     if offset != len(target) - 1:
