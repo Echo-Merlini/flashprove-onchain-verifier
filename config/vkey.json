@@ -3,23 +3,23 @@
   "program": {
     "name": "flashprove-verifier",
     "elf_path": "zkvm-prover/target/elf-compilation/riscv64im-succinct-zkvm-elf/release/guest",
-    "elf_sha256": "2d077855ff441449f6778a432d8cca59ff65922b1c48a766dc2ed9bca070f652",
-    "elf_size": 12245688
+    "elf_sha256": "821a53222f2cdb2612833caf5e37c8ee8023c816fc72cbe726adb644244ae519",
+    "elf_size": 12241696
   },
   "sp1": {
     "sdk_version": "6.10.0",
     "circuit_version": "v6.1.0",
-    "vkey_bytes32": "0x00200f72646a715059f034051e4624c3f6940a6d2c2c4dca8aa3575c45f29464",
-    "vkey_hash_bytes": "0x1007b9321a9c54163e0680a364624c3f34a0536930b1372a1546aeb845f29464",
+    "vkey_bytes32": "0x00c70855284536e82261c4682fe682bac8ab38ec39bc57559e2495425dc821bb",
+    "vkey_hash_bytes": "0x63842a94114dba084c388d057e682bac4559c76166f15d563c492a845dc821bb",
     "vkey_hash_u32": [
-      268941618,
-      446452758,
-      1040613539,
-      1684163647,
-      882922345,
-      816920362,
-      356953784,
-      1173525604
+      1669606036,
+      290306568,
+      1278774533,
+      2120756140,
+      1163511649,
+      1727094102,
+      1011427972,
+      1573396923
     ]
   }
 }

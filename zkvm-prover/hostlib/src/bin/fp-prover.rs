@@ -19,7 +19,7 @@
 //! Outputs, in `prover.output_dir` (default `out/zkvm/proof`):
 //!   proof.bin             the SP1 proof, bincode-serialized (`SP1ProofWithPublicValues::save`)
 //!   proof.bytes           the on-chain proof bytes (Plonk and Groth16 only)
-//!   public_values.bin     the raw public values (FPV1 block || report || status)
+//!   public_values.bin     the raw public values (the 128-byte FPV1 block)
 //!   public_values.hex     the same, 0x-prefixed
 //!   pv.bin                the first 128 bytes (the FPV1 block)
 //!   bundle.bin            abi.encode(publicValues, proofBytes), the wrapper's `proof` argument

@@ -11,15 +11,15 @@
 //! `KL.bin`), the ivk folder (`key.bin` and the leaf file that the proof names), and the request,
 //! y and proof files; a zkVM guest cannot read a folder, so each file is its own input.
 //!
-//! The public output is, in this order:
+//! The public output is exactly the fixed 128-byte `FPV1` block (`fp_pv::from_report`): the
+//! commitment ID, the verdict, the call's status and the SHA-256 digests of the canonical inputs
+//! and the `result-v1` line. It is committed with `commit_slice`, so it starts at offset 0 and is
+//! the whole of the public values; this is what the ERC-8274 contract decodes.
 //!
-//!   1. the fixed 128-byte `FPV1` block (`fp_pv::from_report`): the commitment ID, the verdict,
-//!      the call's status and the SHA-256 digests of the canonical inputs and the `result-v1`
-//!      line. Committed with `commit_slice`, so it starts at offset 0; this is what the ERC-8274
-//!      contract decodes.
-//!   2. the call's accounting, the `result-v1` line and `YES` — the same lines that `fp-host`
-//!      prints on the accepted example (the consistency gate).
-//!   3. the call's status (`i32`).
+//! The human-readable report (the call's accounting, the `result-v1` line and `YES`) is not
+//! committed: it would only add calldata, and the parts the contract relies on are already bound
+//! by the block (`result_v1_digest`, `verdict`, `call_status`). `host-exec` checks the block
+//! against the one that `fp-host`'s own output implies.
 
 #![no_std]
 #![no_main]
@@ -67,7 +67,9 @@ pub fn main() {
         id: &id,
     });
 
-    let (out, status) = call::run(call::Inputs {
+    // The call's own exit status is not committed; `call_status` in the block is the reading
+    // the contract uses, and `host-exec` checks it against `fp-host`'s exit status.
+    let (out, _status) = call::run(call::Inputs {
         pol: &pol,
         layout: &layout,
         kl: &kl,
@@ -82,10 +84,8 @@ pub fn main() {
         part,
     });
 
-    // First, so the report's variable length cannot move it. `commit_slice` writes the raw 128
-    // bytes, with no length prefix, so the block starts at offset 0 of the public values.
+    // `commit_slice` writes the raw 128 bytes with no length prefix, so the block is the whole
+    // of the public values, starting at offset 0.
     let public_values = fp_pv::from_report(&out, &id, input_digest);
     io::commit_slice(&public_values);
-    io::commit(&out);
-    io::commit(&status);
 }

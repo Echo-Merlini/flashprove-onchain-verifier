@@ -1,8 +1,8 @@
 //! The FlashProve public-values schema (`FPV1`) and the canonical input digest.
 //!
 //! This crate is compiled into the zkVM guest and into the host tools, so it is `#![no_std]` and
-//! has no dependencies. The guest commits `pv::Values::encode()` first, then the human-readable
-//! report, then the call's status; the contract decodes the first 128 bytes of the public values.
+//! has no dependencies. The guest commits `pv::Values::encode()` and nothing else, so the public
+//! values are exactly the 128-byte block the contract decodes.
 //! `inputs::input_digest` commits to the ten inputs the guest read, in a canonical order that the
 //! host can recompute from the files.
 
