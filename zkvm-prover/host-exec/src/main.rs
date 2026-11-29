@@ -11,9 +11,9 @@
 //! `config/flashprove.json`): the ELF, the input paths, the fp-host binary. If a vkey record
 //! exists, this host also requires the ELF to be the one the record was generated from.
 //!
-//! The guest commits, in order: the 128-byte `FPV1` public-values block, the report text, and the
-//! call status. This host reads all three, rebuilds the expected block from `fp-host`'s stdout and
-//! the same input files, and requires the two to be byte-identical.
+//! The guest commits exactly the 128-byte `FPV1` public-values block. This host requires the public
+//! values to be exactly that long, rebuilds the expected block from `fp-host`'s stdout and the same
+//! input files, and requires the two to be byte-identical.
 
 use std::path::{Path, PathBuf};
 
@@ -150,22 +150,28 @@ fn main() {
 
     let client = ProverClient::builder().cpu().build();
     let started = std::time::Instant::now();
-    let (mut public, report) = client
+    let (public, report) = client
         .execute(Elf::from(elf), stdin)
         .run()
         .unwrap_or_else(|e| fail(&format!("SP1 execute failed: {e}")));
     let elapsed = started.elapsed().as_secs_f64();
 
-    // The guest's commit order: the raw 128-byte FPV1 block, the report, the status.
+    // The guest commits exactly the raw 128-byte FPV1 block and nothing else.
+    let committed = public.as_slice();
+    if committed.len() != fp_pv::PV_LEN {
+        fail(&format!(
+            "the guest committed {} bytes of public values, expected exactly {}",
+            committed.len(),
+            fp_pv::PV_LEN
+        ));
+    }
     let mut guest_pv = [0u8; fp_pv::PV_LEN];
-    public.read_slice(&mut guest_pv);
-    let out: String = public.read();
-    let status: i32 = public.read();
+    guest_pv.copy_from_slice(committed);
 
     let cycles = report.total_instruction_count();
     let shard_size = SP1CoreOpts::default().shard_size as u64;
     let shards = cycles.div_ceil(shard_size);
-    println!("host-exec: execute {elapsed:.2} s, guest exit code {}, status {status}", report.exit_code);
+    println!("host-exec: execute {elapsed:.2} s, guest exit code {}", report.exit_code);
     println!("host-exec: total cycles {cycles}");
     println!(
         "host-exec: shards {shards} (estimate ceil(cycles / shard_size), shard_size {shard_size}; \
@@ -178,11 +184,7 @@ fn main() {
         report.total_record_size()
     );
     print_opcodes(&report, cycles);
-    println!("host-exec: public output ({} bytes):", out.len());
-    print!("{out}");
-    if !out.ends_with('\n') {
-        println!();
-    }
+    println!("host-exec: public values ({} bytes): 0x{}", guest_pv.len(), hex(&guest_pv));
     if args.part != 0 {
         println!(
             "host-exec: partial run (part {}: {}), no consistency comparison",
@@ -224,31 +226,13 @@ fn main() {
         values.call_status,
         if status_ok { "" } else { " (DIFFERS)" }
     );
-    let want_result = reference_out
-        .lines()
-        .find(|l| l.starts_with("result-v1 "))
-        .unwrap_or_else(|| fail("fp-host printed no result-v1 line"));
-    let want_yes = reference_out.lines().last() == Some("YES");
-    let got_result = out
-        .lines()
-        .find(|l| l.starts_with("result-v1 "))
-        .unwrap_or_else(|| fail("the guest's public output has no result-v1 line"));
-    let got_yes = out.lines().last() == Some("YES");
-
-    let result_ok = got_result == want_result;
-    let yes_ok = got_yes == want_yes;
-    println!(
-        "host-exec: result-v1 {}",
-        if result_ok { "IDENTICAL" } else { "DIFFERS" }
-    );
-    if !result_ok {
-        println!("  fp-host: {want_result}");
-        println!("  guest:   {got_result}");
+    // The guest no longer commits its report, so the result-v1 line and the verdict are compared
+    // through the block: `expected_public_values` puts SHA-256 of fp-host's result-v1 line and
+    // fp-host's verdict at the same offsets, so `pv_ok` below covers both.
+    print!("host-exec: fp-host output:\n{reference_out}");
+    if !reference_out.ends_with('\n') {
+        println!();
     }
-    println!(
-        "host-exec: YES {}",
-        if yes_ok { "IDENTICAL" } else { "DIFFERS" }
-    );
 
     // The public values that fp-host's own stdout implies, from the same input files.
     let expected_pv = hostlib::expected_public_values(&inputs, reference_out);
@@ -266,14 +250,14 @@ fn main() {
         }
     );
 
-    if !(result_ok && yes_ok && pv_ok && status_ok) {
-        fail("the guest's public output does not match fp-host");
+    if !(pv_ok && status_ok) {
+        fail("the guest's public values do not match fp-host");
     }
-    if status != 0 {
-        fail(&format!("the guest ended with status {status}, expected 0"));
+    if values.call_status != 0 {
+        fail(&format!("the committed call status is {}, expected 0", values.call_status));
     }
     println!(
-        "host-exec: PASS (public values, result-v1, YES and the call status match fp-host; vkey {} matches the ELF)",
+        "host-exec: PASS (the FPV1 block, including the result-v1 digest, the verdict and the call status, matches fp-host; vkey {} matches the ELF)",
         record.sp1.vkey_bytes32
     );
 }

@@ -1,8 +1,7 @@
 //! `FPV1`: the fixed 128-byte public-values block.
 //!
-//! The guest commits this block first, before the human-readable report and the call's exit
-//! status, with `sp1_zkvm::io::commit_slice`: raw bytes and no length prefix, so the block starts
-//! at offset 0 of the SP1 public values. `decode` reads those fixed offsets and the contract reads
+//! The guest commits this block, and nothing else, with `sp1_zkvm::io::commit_slice`: raw bytes
+//! and no length prefix, so the block is the whole of the SP1 public values, starting at offset 0. `decode` reads those fixed offsets and the contract reads
 //! the same ones. Offsets are fixed and reserved bytes must be zero, so there is exactly one
 //! encoding of a given verdict.
 //!
