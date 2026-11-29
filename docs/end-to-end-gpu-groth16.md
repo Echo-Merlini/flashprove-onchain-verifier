@@ -82,7 +82,9 @@ proof. What the run needed beyond `--features cuda`:
 4. **Toolchain.** `native-gnark` builds gnark through cgo (Go) and runs bindgen (libclang plus its
    resource headers). `env.sh` lists where each tool came from and how it was checked.
 5. **Exit status.** `fp-prover` exits with 134 after printing `wrote …`, when the CUDA client aborts
-   during shutdown. The outputs are complete and verified. Check the output files, not the exit code.
+   during shutdown; the outputs are complete and verified. `gpu-prove.sbatch` keeps every other
+   non-zero exit, and accepts 134 only when this job's own run wrote all four artifacts and the
+   prover logged both `verified locally` and the write. A genuine failure still fails the Slurm job.
 
 ## 5. What this run does not show
 

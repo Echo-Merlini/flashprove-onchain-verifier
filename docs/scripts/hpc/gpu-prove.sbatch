@@ -28,8 +28,26 @@ NV=""; for l in /usr/lib64/libcuda.so.5* /usr/lib64/libnvidia-*.so.5*; do b=$(ba
 NV="$NV -B /usr/bin/nvidia-smi:/usr/bin/nvidia-smi"
 singularity exec $NV --env LD_LIBRARY_PATH=/hostnv $SIF nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader
 OUT=$WORK/out/gpu-$SLURM_JOB_ID; mkdir -p $OUT
+# Any artifact present after the run must come from this run (a requeued job reuses the directory).
+rm -f -- "${OUT:?}/bundle.bin" "${OUT:?}/proof.bytes" "${OUT:?}/public_values.bin" "${OUT:?}/summary.json" "${OUT:?}/prover.log"
 singularity exec $NV -B $WORK -B $REPO --env LD_LIBRARY_PATH=/hostnv:/usr/local/cuda/lib64 $SIF bash -c "
   cd $REPO && ./zkvm-prover/target/release/fp-prover prove --root $REPO --config $CONFIG \
-     --mode cuda --proof-mode groth16 --out $OUT"
-echo "fp-prover exit=$? (134 after 'wrote …' is the CUDA client aborting at shutdown; check the outputs)"
+     --mode cuda --proof-mode groth16 --out $OUT" 2>&1 | tee $OUT/prover.log
+RC=${PIPESTATUS[0]}
 ls -la $OUT
+
+# The job's exit status is the prover's, with one exception. The CUDA client aborts during shutdown
+# (exit 134) AFTER the proof is written and verified. Accept 134 only if this job's own run wrote
+# every artifact (they were removed above) and the prover logged both its local verification and
+# the write to $OUT. Any other non-zero status, or a 134 without that evidence, fails the job.
+fresh() { for f in bundle.bin proof.bytes public_values.bin summary.json; do [ -s "$OUT/$f" ] || return 1; done; }
+if [ "$RC" -eq 0 ]; then
+  echo "fp-prover exit 0"; exit 0
+elif [ "$RC" -eq 134 ] && fresh && grep -q "^fp-prover: verified locally" $OUT/prover.log \
+     && grep -qF "fp-prover: wrote $OUT" $OUT/prover.log; then
+  echo "fp-prover exit 134 at shutdown after a verified proof: accepted (fresh artifacts, local verification logged)"
+  exit 0
+else
+  echo "fp-prover FAILED: exit $RC; fresh artifacts: $(fresh && echo yes || echo no)" >&2
+  exit ${RC:-1}
+fi
