@@ -35,6 +35,8 @@ mainnet.
 
 The artifacts are in [`runs/2026-12-12-gpu-a100-fullsize/`](runs/2026-12-12-gpu-a100-fullsize/) with a
 `SHA256SUMS` file. `summary.json` is the prover's own summary, with only the ELF path made relative.
+`proof.bin` is SP1's full proof object (1,823 B) as `fp-prover` saved it, for verifying off-chain with
+`sp1-sdk`; `proof.bytes` is the 356-byte Groth16 proof the contract reads.
 `fp-host.result.txt` is the off-guest verifier's result line for the same inputs.
 
 **This is a different guest identity from the earlier reports.** The ELF above was built from `97357a3` on
