@@ -80,13 +80,32 @@ applies here too.
 
 ## 4. Reproducing it
 
-Use the [GPU report](end-to-end-gpu-groth16.md#4-reproducing-on-a-slurm-cluster) setup and
-`scripts/hpc/gpu-prove.sbatch`, with two changes:
+### Verify the committed proof (no GPU)
+
+`docs/scripts/verify-onchain-local.sh` runs on the committed bundle as it is. From the repository root, with
+Foundry, `jq` and an `sp1-contracts` v6.1.0 checkout:
+
+```sh
+RUN=$PWD/docs/runs/2026-12-12-gpu-a100-fullsize
+ROOT=$PWD OUT=$(mktemp -d) SP1_CONTRACTS=/path/to/sp1-contracts \
+  CONFIG=$PWD/config/flashprove.fullsize.json \
+  BUNDLE=$RUN/bundle.bin SUMMARY=$RUN/summary.json \
+  DEPLOYER_PRIVATE_KEY=<a disposable local Anvil key> \
+  bash docs/scripts/verify-onchain-local.sh
+```
+
+Use absolute paths and a fresh `OUT`: the script writes `$OUT/onchain` and does not protect an existing one.
+The four cases in §3 should come out the same, gas included (checked on 2026-12-13 on a fresh chain). On
+macOS the script needs GNU `stat` (`brew install coreutils`, then put its `gnubin` first on `PATH`).
+
+### Prove it again (GPU)
+
+Use the [GPU report](end-to-end-gpu-groth16.md#4-reproducing-on-a-slurm-cluster) setup with two changes:
 
 ```sh
 git submodule update --init upstream/FlashProve     # 9e2bdd8: examples/full-size is part of it
 WORK=/path/to/run REPO=$WORK/repo CONFIG=config/flashprove.fullsize.json \
-  sbatch --time=24:00:00 gpu-prove.sbatch
+  sbatch --time=24:00:00 docs/scripts/hpc/gpu-prove.sbatch
 ```
 
 The full-size run takes about 14 h on one A100, well past the script's 6 h default. Check the ELF against
